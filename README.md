@@ -145,9 +145,3 @@ python -m src.analyze --results results_degradations --data data/imagenette2-320
 Seeds 0, 1, 2 for training. The train / holdout split uses seed 0 and never changes. The bootstrap uses
 seed 0, 2,000 resamples, and the same resamples for every model. The Docker image pins PyTorch 2.7.1,
 torchvision 0.22.1, and CUDA 12.8; Python package versions are pinned in `requirements.txt`.
-
-## AI use
-
-The first draft of this code was written with an AI assistant (Claude), and extensions, debugging, test expansion,
-and LaTeX drafting used Antigravity / Gemini under the author's direction. See the AI Usage section of the report
-([report/main.tex](report/main.tex)) for concrete bugs caught and fixed and work owned entirely by the author.
