@@ -1,0 +1,10 @@
+arch,setup,tier,qualities,mean_acc,min_acc,max_acc
+vit_b_16,zeroshot,heavy,5+10,0.8333,0.6652,0.9868
+vit_b_16,zeroshot,moderate,20+30,0.89,0.7577,0.9931
+vit_b_16,zeroshot,light,50+75+95,0.9845,0.9233,0.9992
+vit_b_16,clean,heavy,5+10,0.6961,0.4237,0.9552
+vit_b_16,clean,moderate,20+30,0.7714,0.5292,0.9727
+vit_b_16,clean,light,50+75+95,0.9538,0.8031,0.9936
+vit_b_16,comp_aug,heavy,5+10,0.7474,0.5307,0.9541
+vit_b_16,comp_aug,moderate,20+30,0.8091,0.6173,0.9679
+vit_b_16,comp_aug,light,50+75+95,0.9578,0.8339,0.9918

@@ -1,0 +1,91 @@
+arch,setup,codec,quality,class,acc_clean,acc,drop
+mobilenet_v2,zeroshot,jpeg,20,tench,1.0,1.0,0.0
+mobilenet_v2,zeroshot,jpeg,20,English springer,0.9975,0.9848,0.0127
+mobilenet_v2,zeroshot,jpeg,20,cassette player,0.9888,0.9692,0.0196
+mobilenet_v2,zeroshot,jpeg,20,chain saw,0.9689,0.9689,0.0
+mobilenet_v2,zeroshot,jpeg,20,church,0.9976,0.9878,0.0098
+mobilenet_v2,zeroshot,jpeg,20,French horn,0.9949,0.9645,0.0305
+mobilenet_v2,zeroshot,jpeg,20,garbage truck,0.9949,0.9923,0.0026
+mobilenet_v2,zeroshot,jpeg,20,gas pump,0.9881,0.9451,0.043
+mobilenet_v2,zeroshot,jpeg,20,golf ball,0.9925,0.9825,0.01
+mobilenet_v2,zeroshot,jpeg,20,parachute,1.0,0.9795,0.0205
+mobilenet_v2,zeroshot,jpeg,10,tench,1.0,0.9561,0.0439
+mobilenet_v2,zeroshot,jpeg,10,English springer,0.9975,0.9595,0.038
+mobilenet_v2,zeroshot,jpeg,10,cassette player,0.9888,0.9524,0.0364
+mobilenet_v2,zeroshot,jpeg,10,chain saw,0.9689,0.9223,0.0466
+mobilenet_v2,zeroshot,jpeg,10,church,0.9976,0.9511,0.0465
+mobilenet_v2,zeroshot,jpeg,10,French horn,0.9949,0.9061,0.0888
+mobilenet_v2,zeroshot,jpeg,10,garbage truck,0.9949,0.9846,0.0103
+mobilenet_v2,zeroshot,jpeg,10,gas pump,0.9881,0.8926,0.0955
+mobilenet_v2,zeroshot,jpeg,10,golf ball,0.9925,0.9574,0.0351
+mobilenet_v2,zeroshot,jpeg,10,parachute,1.0,0.9667,0.0333
+mobilenet_v2,zeroshot,jpeg,5,tench,1.0,0.3773,0.6227
+mobilenet_v2,zeroshot,jpeg,5,English springer,0.9975,0.8633,0.1342
+mobilenet_v2,zeroshot,jpeg,5,cassette player,0.9888,0.8992,0.0896
+mobilenet_v2,zeroshot,jpeg,5,chain saw,0.9689,0.7642,0.2047
+mobilenet_v2,zeroshot,jpeg,5,church,0.9976,0.8924,0.1051
+mobilenet_v2,zeroshot,jpeg,5,French horn,0.9949,0.6548,0.3401
+mobilenet_v2,zeroshot,jpeg,5,garbage truck,0.9949,0.9332,0.0617
+mobilenet_v2,zeroshot,jpeg,5,gas pump,0.9881,0.7399,0.2482
+mobilenet_v2,zeroshot,jpeg,5,golf ball,0.9925,0.8922,0.1003
+mobilenet_v2,zeroshot,jpeg,5,parachute,1.0,0.9231,0.0769
+mobilenet_v2,clean,jpeg,20,tench,0.9931,0.9776,0.0155
+mobilenet_v2,clean,jpeg,20,English springer,0.9975,0.9823,0.0152
+mobilenet_v2,clean,jpeg,20,cassette player,0.9701,0.9374,0.0327
+mobilenet_v2,clean,jpeg,20,chain saw,0.9689,0.9326,0.0363
+mobilenet_v2,clean,jpeg,20,church,0.9919,0.9853,0.0065
+mobilenet_v2,clean,jpeg,20,French horn,0.9873,0.9535,0.0338
+mobilenet_v2,clean,jpeg,20,garbage truck,0.9863,0.9914,-0.0051
+mobilenet_v2,clean,jpeg,20,gas pump,0.9634,0.9204,0.043
+mobilenet_v2,clean,jpeg,20,golf ball,0.9933,0.9474,0.0459
+mobilenet_v2,clean,jpeg,20,parachute,0.9897,0.9726,0.0171
+mobilenet_v2,clean,jpeg,10,tench,0.9931,0.8992,0.0939
+mobilenet_v2,clean,jpeg,10,English springer,0.9975,0.9485,0.0489
+mobilenet_v2,clean,jpeg,10,cassette player,0.9701,0.9104,0.0598
+mobilenet_v2,clean,jpeg,10,chain saw,0.9689,0.8411,0.1278
+mobilenet_v2,clean,jpeg,10,church,0.9919,0.965,0.0269
+mobilenet_v2,clean,jpeg,10,French horn,0.9873,0.8832,0.1041
+mobilenet_v2,clean,jpeg,10,garbage truck,0.9863,0.9871,-0.0009
+mobilenet_v2,clean,jpeg,10,gas pump,0.9634,0.8656,0.0979
+mobilenet_v2,clean,jpeg,10,golf ball,0.9933,0.8922,0.1011
+mobilenet_v2,clean,jpeg,10,parachute,0.9897,0.9658,0.0239
+mobilenet_v2,clean,jpeg,5,tench,0.9931,0.2153,0.7778
+mobilenet_v2,clean,jpeg,5,English springer,0.9975,0.8354,0.162
+mobilenet_v2,clean,jpeg,5,cassette player,0.9701,0.7834,0.1867
+mobilenet_v2,clean,jpeg,5,chain saw,0.9689,0.6753,0.2936
+mobilenet_v2,clean,jpeg,5,church,0.9919,0.9478,0.044
+mobilenet_v2,clean,jpeg,5,French horn,0.9873,0.5761,0.4112
+mobilenet_v2,clean,jpeg,5,garbage truck,0.9863,0.9152,0.0711
+mobilenet_v2,clean,jpeg,5,gas pump,0.9634,0.7828,0.1806
+mobilenet_v2,clean,jpeg,5,golf ball,0.9933,0.7911,0.2022
+mobilenet_v2,clean,jpeg,5,parachute,0.9897,0.9068,0.0829
+mobilenet_v2,comp_aug,jpeg,20,tench,0.9914,0.9845,0.0069
+mobilenet_v2,comp_aug,jpeg,20,English springer,0.9983,0.9873,0.011
+mobilenet_v2,comp_aug,jpeg,20,cassette player,0.972,0.9514,0.0205
+mobilenet_v2,comp_aug,jpeg,20,chain saw,0.968,0.962,0.006
+mobilenet_v2,comp_aug,jpeg,20,church,0.9902,0.9894,0.0008
+mobilenet_v2,comp_aug,jpeg,20,French horn,0.9848,0.9619,0.0228
+mobilenet_v2,comp_aug,jpeg,20,garbage truck,0.9829,0.9811,0.0017
+mobilenet_v2,comp_aug,jpeg,20,gas pump,0.9642,0.9252,0.039
+mobilenet_v2,comp_aug,jpeg,20,golf ball,0.99,0.9641,0.0259
+mobilenet_v2,comp_aug,jpeg,20,parachute,0.9897,0.9735,0.0162
+mobilenet_v2,comp_aug,jpeg,10,tench,0.9914,0.9449,0.0465
+mobilenet_v2,comp_aug,jpeg,10,English springer,0.9983,0.9679,0.0304
+mobilenet_v2,comp_aug,jpeg,10,cassette player,0.972,0.9393,0.0327
+mobilenet_v2,comp_aug,jpeg,10,chain saw,0.968,0.943,0.025
+mobilenet_v2,comp_aug,jpeg,10,church,0.9902,0.9764,0.0139
+mobilenet_v2,comp_aug,jpeg,10,French horn,0.9848,0.9281,0.0567
+mobilenet_v2,comp_aug,jpeg,10,garbage truck,0.9829,0.9734,0.0094
+mobilenet_v2,comp_aug,jpeg,10,gas pump,0.9642,0.8775,0.0867
+mobilenet_v2,comp_aug,jpeg,10,golf ball,0.99,0.9398,0.0501
+mobilenet_v2,comp_aug,jpeg,10,parachute,0.9897,0.9718,0.0179
+mobilenet_v2,comp_aug,jpeg,5,tench,0.9914,0.4462,0.5452
+mobilenet_v2,comp_aug,jpeg,5,English springer,0.9983,0.9072,0.0911
+mobilenet_v2,comp_aug,jpeg,5,cassette player,0.972,0.8908,0.0812
+mobilenet_v2,comp_aug,jpeg,5,chain saw,0.968,0.8895,0.0786
+mobilenet_v2,comp_aug,jpeg,5,church,0.9902,0.9527,0.0375
+mobilenet_v2,comp_aug,jpeg,5,French horn,0.9848,0.6726,0.3122
+mobilenet_v2,comp_aug,jpeg,5,garbage truck,0.9829,0.8955,0.0874
+mobilenet_v2,comp_aug,jpeg,5,gas pump,0.9642,0.782,0.1822
+mobilenet_v2,comp_aug,jpeg,5,golf ball,0.99,0.8613,0.1287
+mobilenet_v2,comp_aug,jpeg,5,parachute,0.9897,0.9274,0.0624

@@ -1,0 +1,8 @@
+# Versions used by the Docker GPU image and this project.
+numpy==2.4.6
+Pillow==12.3.0        # 12.x can write AVIF without a plugin
+matplotlib==3.11.2
+
+# Match pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime.
+torch==2.7.1
+torchvision==0.22.1

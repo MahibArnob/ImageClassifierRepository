@@ -1,0 +1,7 @@
+arch,setup,lr,n_seeds,mean_hold_score,chosen
+resnet18,clean,0.003,3,0.9741,True
+resnet18,clean,0.01,3,0.9731,False
+resnet18,clean,0.03,3,0.9301,False
+resnet18,comp_aug,0.003,3,0.9784,True
+resnet18,comp_aug,0.01,3,0.9755,False
+resnet18,comp_aug,0.03,3,0.9206,False

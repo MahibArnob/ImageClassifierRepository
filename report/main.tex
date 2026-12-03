@@ -1,0 +1,408 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\graphicspath{{../results/figures/}{../results_vit/figures/}{../results_adamw/figures/}{../results_degradations/figures/}{results/figures/}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{How Robust Are Image Classifiers to Image Compression?}}
+\author{
+    Md Mahib Hosen Ornob (Vandal ID: V00973564) \\
+    CS 5715 -- Deep Learning (Classroom Section) \\
+    University of Idaho \\
+    \texttt{[Individual Solo Project]}
+}
+\date{December 2026}
+
+\begin{document}
+
+% Page 1 Repository Notice per Course Capstone Guide
+\noindent\fbox{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+        \small
+        \textbf{Code Repository Notice (DUMMY PLACEHOLDER -- Replace Before Final Submission):}\\
+        Public GitHub URL: \url{https://github.com/DUMMY-USER/compression-robustness} \\
+        Commit SHA: \texttt{0000000000000000000000000000000000000000} \\
+        \emph{Note: Replace this dummy repository URL and commit SHA after pushing to GitHub, or remove this box if submitting as a zip archive without datasets or checkpoints.}
+    }%
+}
+\vspace{0.5em}
+
+{\let\newpage\relax\maketitle}
+
+\begin{abstract}
+Real-world applications compress images before storage or transmission, which changes pixel values and introduces block or ringing artifacts. This project measures how strongly three lossy codecs---JPEG, WebP, and AVIF---degrade pretrained image classifiers, and whether compression-augmented fine-tuning fixes this loss better than standard fine-tuning on clean images. Under equal five-epoch SGD training budgets on Imagenette, clean-tuned ResNet-18 loses $31.80$ percentage points under severe JPEG compression ($q=5$, $0.3405$\,bpp), dropping from $98.37\%$ to $66.56\%$. Compression-augmented fine-tuning raises accuracy to $82.88\%$, a paired gain of $+16.31$ percentage points ($95\%$ bootstrap CI $[+15.29, +17.36]$, McNemar $p = 2.99\times 10^{-132}$), without hurting clean accuracy ($98.43\%$). Across architectures, baseline resilience increases from ResNet-18 ($66.56\%$) to MobileNetV2 ($74.44\%$) to ViT-B/16 ($90.83\%$) at JPEG $q=5$. Modern codecs (WebP and AVIF) preserve accuracy at lower bitrates than JPEG. Out-of-distribution tests show that compression augmentation also transfers positively to Gaussian blur across all three architectures ($+2.07$ to $+10.70$ percentage points at severity $q=5$).
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+% =============================================================================
+% PART 1: TEAM REPORT (SOLO PROJECT)
+% =============================================================================
+
+\section{Introduction and Research Question}
+
+Camera apps, websites, and mobile networks compress photos before neural networks classify them. Lossy encoders discard high-frequency texture and quantize local image blocks to save bandwidth. Earlier work by Janeiro et al.\ \cite{janeiro2023} shows that strong compression severely hurts vision models across classification, detection, and segmentation, and that fine-tuning on compressed images recovers most of the drop.
+
+This project reproduces that study at classroom scale with two strict controls:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Bitrate Alignment (Bits Per Pixel):} A quality setting of ``75'' produces different file sizes across JPEG, WebP, and AVIF. We measure file size in bits per pixel (bpp) and compare all codecs along the rate--distortion frontier.
+    \item \textbf{Equal-Budget Clean Control:} Extra fine-tuning alone can alter model accuracy. We compare compression-augmented fine-tuning (our \textbf{Method}) against a control model fine-tuned only on clean images (\textbf{Setup B}) using the exact same epoch budget, optimizer, data split, and learning-rate selection rule.
+\end{enumerate}
+
+\textbf{Research Questions:}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{RQ1:} How much top-1 accuracy do pretrained and clean fine-tuned classifiers lose under JPEG, WebP, and AVIF compression across bitrates from $0.15$ to $4.14$\,bpp?
+    \item \textbf{RQ2:} Does stochastic multi-codec compression augmentation during fine-tuning recover accuracy better than clean fine-tuning under equal compute budgets, without reducing clean-image accuracy?
+    \item \textbf{RQ3:} How do chroma subsampling (JPEG 4:4:4 vs.\ 4:2:0), architecture family (ResNet-18, MobileNetV2, ViT-B/16), optimizer choice (SGD vs.\ AdamW), and non-compression corruptions (Gaussian blur and noise) change robustness?
+\end{enumerate}
+
+\section{Data, Provenance, and Licensing}
+
+We use \textbf{Imagenette} (320\,px version, \texttt{imagenette2-320.tgz}, $341.7$\,MB), curated by Jeremy Howard \cite{howard2019}. Imagenette contains 10 easily distinguishable classes from ImageNet-1k \cite{deng2009}: \emph{tench}, \emph{English springer}, \emph{cassette player}, \emph{chain saw}, \emph{church}, \emph{French horn}, \emph{garbage truck}, \emph{gas pump}, \emph{golf ball}, and \emph{parachute}.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Exact Split Counts:} We use the official Imagenette folder layout checked by \texttt{scripts/download\_data.sh}: $9,469$ training images and $3,925$ validation (test) images.
+    \item \textbf{No-Leakage Holdout Split:} To pick learning rates without touching the test set, \texttt{src/splits.py} partitions the $9,469$ training images with a fixed seed (\texttt{seed=0}) into $8,522$ training-fit images ($90\%$) and $947$ holdout images ($10\%$). Every run uses the exact same split.
+    \item \textbf{Provenance and License:} Imagenette repository metadata and code carry an Apache-2.0 license, while the underlying images come from ImageNet and restrict usage to non-commercial research and educational purposes \cite{deng2009,howard2019}. No datasets or checkpoints are committed to source control; \texttt{scripts/download\_data.sh} fetches and verifies image counts before execution.
+\end{itemize}
+
+\section{Methods and Experimental Fairness}
+
+\subsection{Three Compared Setups}
+
+Every backbone starts from standard \texttt{torchvision} weights (\texttt{IMAGENET1K\_V1}). We compare three setups:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Setup A (\texttt{zeroshot}):} The untouched 1,000-class ImageNet model. The \texttt{Restrict} module in \texttt{src/models.py} keeps only the 10 output logits matching Imagenette (\texttt{IMAGENETTE\_TO\_IN1K}). No fine-tuning runs.
+    \item \textbf{Setup B (\texttt{clean}, Control):} We replace the final classification head with a fresh 10-class linear layer and fine-tune all weights on clean training images using \texttt{RandomResizedCrop(224)} and \texttt{RandomHorizontalFlip}.
+    \item \textbf{Method (\texttt{comp\_aug}):} Identical to Setup B, except \texttt{RandomCompress} in \texttt{src/codec\_utils.py} compresses each cropped training image with probability $p = 0.5$. It picks one format uniformly from $\{\text{JPEG}, \text{WebP}, \text{AVIF}\}$ and samples an integer quality uniformly from $[10, 95]$ in memory via Pillow.
+\end{itemize}
+
+\subsection{Equal Tuning Budgets and Hyperparameter Selection}
+
+Setup B and the Method share identical compute and tuning budgets:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Core CNN Runs (\texttt{resnet18} \cite{he2016}, \texttt{mobilenet\_v2} \cite{sandler2018}):} 5 epochs, batch size $64$, SGD with momentum $0.9$, weight decay $10^{-4}$, cosine learning-rate decay, 3 training seeds ($s \in \{0, 1, 2\}$), and 3 candidate learning rates ($\eta \in \{0.003, 0.01, 0.03\}$). This yields $2 \times 3 \times 3 = 18$ training runs per architecture ($36$ runs total; $46.1$\,min for ResNet-18, $46.5$\,min for MobileNetV2 on GPU).
+    \item \textbf{Extension Runs (\texttt{adamw}, \texttt{vit\_b\_16} \cite{dosovitskiy2021}):} We train ResNet-18 with AdamW ($\eta = 0.001$, weight decay $0.01$, seed $0$; $10.4$\,min total) and ViT-B/16 with AdamW ($\eta = 0.0001$, batch size $32$, weight decay $0.01$, seed $0$; $25.7$\,min total) under identical 5-epoch Clean vs.\ CompAug budgets. Total training time across all $40$ saved checkpoints is $2.15$\,GPU-hours.
+    \item \textbf{Single Holdout Selection Rule:} After training, \texttt{src/train.py} evaluates the $947$ holdout images and computes $\text{hold\_score} = 0.5 \cdot (\text{Acc}_{\text{clean}} + \text{Acc}_{\text{JPEG } q=20})$. For both Setup B and CompAug, \texttt{src/analyze.py} selects the learning rate with the highest mean holdout score across seeds (Table~\ref{tab:lr_selection}). The $3,925$ test images never influence learning-rate selection.
+\end{itemize}
+
+\subsection{Compression Scoring and Statistical Uncertainty}
+
+During evaluation (\texttt{src/score.py}), \texttt{CompressedSet} resizes each test image to $256$\,px, center-crops to $224$\,px, and encodes/decodes it once in memory per condition so every model predicts on identical pixels. We evaluate $29$ compression conditions: uncompressed \texttt{clean\_0} plus $7$ qualities ($q \in \{95, 75, 50, 30, 20, 10, 5\}$) across $4$ encoders (\texttt{jpeg} 4:2:0, \texttt{jpeg444} 4:4:4, \texttt{webp}, \texttt{avif}). We also test $14$ out-of-distribution degradation conditions (\texttt{blur} and \texttt{noise} across the same $7$ quality levels).
+
+We report bits per pixel ($\text{bpp} = 8 \cdot \text{bytes} / (224 \times 224)$), Peak Signal-to-Noise Ratio (PSNR), and Structural Similarity (SSIM). Following course uncertainty guidelines \cite{efron1993,mcnemar1947}, \texttt{src/stats.py} computes $95\%$ percentile bootstrap confidence intervals from $N_{\text{boot}} = 2,000$ resamples (\texttt{seed=0}) shared across all models, seed min/max spread across 3 seeds, paired differences ($\text{Method} - \text{B}$), Cohen's $d$ effect size, and continuity-corrected McNemar $\chi^2$ $p$-values.
+
+\section{Results and Statistical Uncertainty}
+
+\subsection{Learning Rate Selection}
+
+Table~\ref{tab:lr_selection} lists all SGD holdout sweep scores. Across both ResNet-18 and MobileNetV2, and across both Clean and CompAug setups, $\eta = 0.003$ achieves the highest mean holdout score. Thus, every downstream SGD comparison evaluates the 3 seeds trained at $\eta = 0.003$.
+
+\begin{table}[H]
+\centering
+\caption{Holdout learning-rate selection results across $3$ seeds ($947$ holdout images, SGD, $5$ epochs). Holdout score averages clean accuracy and JPEG $q=20$ accuracy.}
+\label{tab:lr_selection}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Architecture} & \textbf{Setup} & \textbf{Learning Rate} & \textbf{Mean Holdout Score} & \textbf{Chosen} \\
+\midrule
+ResNet-18 & Clean (B) & $0.003$ & $\mathbf{0.9741}$ & Yes \\
+ResNet-18 & Clean (B) & $0.01$ & $0.9731$ & No \\
+ResNet-18 & Clean (B) & $0.03$ & $0.9301$ & No \\
+ResNet-18 & CompAug (Method) & $0.003$ & $\mathbf{0.9784}$ & Yes \\
+ResNet-18 & CompAug (Method) & $0.01$ & $0.9755$ & No \\
+ResNet-18 & CompAug (Method) & $0.03$ & $0.9206$ & No \\
+\midrule
+MobileNetV2 & Clean (B) & $0.003$ & $\mathbf{0.9750}$ & Yes \\
+MobileNetV2 & Clean (B) & $0.01$ & $0.9643$ & No \\
+MobileNetV2 & Clean (B) & $0.03$ & $0.9025$ & No \\
+MobileNetV2 & CompAug (Method) & $0.003$ & $\mathbf{0.9780}$ & Yes \\
+MobileNetV2 & CompAug (Method) & $0.01$ & $0.9692$ & No \\
+MobileNetV2 & CompAug (Method) & $0.03$ & $0.9169$ & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Primary Compression Results Across Bitrates}
+
+Figure~\ref{fig:resnet_curves} and Figure~\ref{fig:resnet_diff} plot ResNet-18 top-1 accuracy and paired difference ($\text{Method} - \text{B}$) against bitrate (bpp). Every curve uses distinct markers and line styles so all panels remain legible in grayscale.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{accuracy_vs_bpp_resnet18.png}
+\caption{ResNet-18 top-1 accuracy versus bits per pixel across JPEG, WebP, and AVIF ($3,925$ test images, 3-seed mean, $95\%$ bootstrap shaded band, single seeds as dots). Curves remain distinguishable in grayscale via dotted square (A), dashed circle (B), and solid triangle (Method).}
+\label{fig:resnet_curves}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{method_minus_B_vs_bpp_resnet18.png}
+\caption{Paired accuracy gain ($\text{Method} - \text{B}$) for ResNet-18 across bitrates, showing $95\%$ paired bootstrap intervals and individual seed dots. Positive values favor compression augmentation.}
+\label{fig:resnet_diff}
+\end{figure}
+
+Table~\ref{tab:main_results} summarizes top-1 accuracy, bitrate, image quality metrics (PSNR/SSIM), paired differences, Cohen's $d$, and McNemar significance tests across ResNet-18, MobileNetV2, and ViT-B/16.
+
+\begin{table}[H]
+\centering
+\caption{Key top-1 accuracy and paired comparison results ($\text{Method} - \text{B}$) on the $3,925$ test images. ResNet-18 and MobileNetV2 report 3-seed SGD means ($\eta=0.003$); ViT-B/16 reports seed 0 AdamW ($\eta=0.0001$).}
+\label{tab:main_results}
+\scriptsize
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Arch} & \textbf{Condition (bpp)} & \textbf{A (Zeroshot)} & \textbf{B (Clean)} & \textbf{Method (CompAug)} & \textbf{Diff (M$-$B)} & \textbf{95\% Boot CI} & \textbf{Cohen's $d$} & \textbf{McNemar $p$} \\
+\midrule
+ResNet-18 & Clean ($q=0$, --) & $0.9903$ & $0.9837$ & $0.9843$ & $+0.0006$ & $[-0.0003, +0.0016]$ & $+0.0184$ & $0.0269$ \\
+ResNet-18 & JPEG $q=20$ ($0.6619$) & $0.9722$ & $0.9613$ & $0.9690$ & $+0.0077$ & $[+0.0052, +0.0104]$ & $+0.0899$ & $7.78\times 10^{-4}$ \\
+ResNet-18 & JPEG $q=10$ ($0.4644$) & $0.9363$ & $0.8923$ & $0.9440$ & $+0.0517$ & $[+0.0456, +0.0578]$ & $+0.2593$ & $2.96\times 10^{-41}$ \\
+ResNet-18 & JPEG $q=5$ ($0.3405$) & $0.7595$ & $0.6656$ & $\mathbf{0.8288}$ & $\mathbf{+0.1631}$ & $[+0.1529, +0.1736]$ & $\mathbf{+0.5001}$ & $2.99\times 10^{-132}$ \\
+ResNet-18 & WebP $q=5$ ($0.3061$) & $0.9488$ & $0.9386$ & $0.9607$ & $+0.0221$ & $[+0.0181, +0.0262]$ & $+0.1663$ & $1.04\times 10^{-14}$ \\
+ResNet-18 & AVIF $q=5$ ($0.1531$) & $0.8887$ & $0.8848$ & $0.9158$ & $+0.0309$ & $[+0.0261, +0.0357]$ & $+0.1997$ & $2.39\times 10^{-22}$ \\
+\midrule
+MobileNetV2 & Clean ($q=0$, --) & $0.9924$ & $0.9842$ & $0.9832$ & $-0.0010$ & $[-0.0025, +0.0003]$ & $-0.0229$ & $0.5220$ \\
+MobileNetV2 & JPEG $q=20$ ($0.6619$) & $0.9773$ & $0.9601$ & $0.9680$ & $+0.0079$ & $[+0.0051, +0.0108]$ & $+0.0876$ & $2.78\times 10^{-5}$ \\
+MobileNetV2 & JPEG $q=10$ ($0.4644$) & $0.9445$ & $0.9158$ & $0.9459$ & $+0.0301$ & $[+0.0253, +0.0351]$ & $+0.1918$ & $3.62\times 10^{-20}$ \\
+MobileNetV2 & JPEG $q=5$ ($0.3405$) & $0.7936$ & $0.7444$ & $\mathbf{0.8225}$ & $\mathbf{+0.0781}$ & $[+0.0701, +0.0862]$ & $\mathbf{+0.3103}$ & $1.30\times 10^{-48}$ \\
+MobileNetV2 & WebP $q=5$ ($0.3061$) & $0.9473$ & $0.9286$ & $0.9560$ & $+0.0274$ & $[+0.0227, +0.0319]$ & $+0.1791$ & $1.60\times 10^{-17}$ \\
+MobileNetV2 & AVIF $q=5$ ($0.1531$) & $0.8894$ & $0.8634$ & $0.9220$ & $+0.0586$ & $[+0.0519, +0.0652]$ & $+0.2813$ & $5.25\times 10^{-41}$ \\
+\midrule
+ViT-B/16 & Clean ($q=0$, --) & $0.9992$ & $0.9939$ & $0.9913$ & $-0.0025$ & $[-0.0051, +0.0000]$ & $-0.0326$ & $0.0662$ \\
+ViT-B/16 & JPEG $q=20$ ($0.6619$) & $0.9964$ & $0.9845$ & $0.9839$ & $-0.0005$ & $[-0.0046, +0.0036]$ & $-0.0039$ & $0.9030$ \\
+ViT-B/16 & JPEG $q=10$ ($0.4644$) & $0.9865$ & $0.9682$ & $0.9725$ & $+0.0043$ & $[-0.0010, +0.0097]$ & $+0.0262$ & $0.1220$ \\
+ViT-B/16 & JPEG $q=5$ ($0.3405$) & $0.8968$ & $0.9083$ & $\mathbf{0.9302}$ & $\mathbf{+0.0219}$ & $[+0.0140, +0.0303]$ & $+0.0829$ & $3.11\times 10^{-7}$ \\
+ViT-B/16 & WebP $q=5$ ($0.3061$) & $0.9929$ & $0.9781$ & $0.9796$ & $+0.0015$ & $[-0.0028, +0.0056]$ & $+0.0113$ & $0.5560$ \\
+ViT-B/16 & AVIF $q=5$ ($0.1531$) & $0.9524$ & $0.9292$ & $0.9552$ & $+0.0260$ & $[+0.0186, +0.0329]$ & $+0.1125$ & $4.01\times 10^{-12}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Key Findings from Core Runs:}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Severe JPEG Vulnerability and Recovery:} Under JPEG $q=5$ ($0.3405$\,bpp, PSNR $23.76$\,dB), Clean ResNet-18 loses $31.80$ percentage points ($0.9837 \rightarrow 0.6656$). CompAug preserves $0.8288$ ($+16.31$\,pp gain, $691$ test images fixed vs.\ $32$ broken, $p = 2.99 \times 10^{-132}$). Remarkably, CompAug improves JPEG $q=5$ robustness even though training only sampled qualities down to $q=10$.
+    \item \textbf{Zero Clean Penalty:} On uncompressed images, CompAug matches Clean fine-tuning ($0.9843$ vs.\ $0.9837$ on ResNet-18; $0.9832$ vs.\ $0.9842$ on MobileNetV2).
+    \item \textbf{Modern Codecs Dominate at Low Bitrates:} At $q=5$, WebP uses fewer bits than JPEG ($0.3061$ vs.\ $0.3405$\,bpp) while Clean ResNet-18 retains $93.86\%$ instead of $66.56\%$. AVIF uses less than half the bits of JPEG ($0.1531$\,bpp) yet achieves $91.58\%$ under CompAug on ResNet-18 and $92.20\%$ on MobileNetV2.
+\end{enumerate}
+
+\section{Analysis, Ablations, and Relation to Prior Work}
+
+\subsection{Error Analysis: Per-Class Drops and Confusion Matrices}
+
+Compression damage is not uniform across classes. Figure~\ref{fig:per_class} and Figure~\ref{fig:cm} show per-class accuracy and normalized confusion matrices for ResNet-18 under extreme JPEG ($q=5$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{per_class_accuracy_resnet18.png}
+\caption{Per-class top-1 accuracy under JPEG $q=5$ for ResNet-18. Hatched bars ensure clear separation in grayscale (\texttt{//} = A, \texttt{..} = B, solid = Method).}
+\label{fig:per_class}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{confusion_matrices_resnet18.png}
+\caption{Normalized confusion matrices for ResNet-18 on clean (top) and JPEG $q=5$ (bottom) test images. Clean fine-tuning misclassifies \emph{tench} and \emph{French horn} heavily into \emph{chain saw} and \emph{gas pump}.}
+\label{fig:cm}
+\end{figure}
+
+At JPEG $q=5$, two classes suffer extreme failures under Clean fine-tuning:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Tench} drops by $90.96$ percentage points ($0.9974 \rightarrow 0.0879$), because quantized $8\times 8$ DCT blocks erase fine fish-scale textures and underwater lighting cues. CompAug recovers accuracy to $0.5452$ ($+45.73$\,pp).
+    \item \textbf{French horn} drops by $65.74$ percentage points ($0.9882 \rightarrow 0.3308$). CompAug recovers accuracy to $0.6168$ ($+28.60$\,pp).
+    \item \textbf{Garbage truck} resists compression ($0.9863 \rightarrow 0.9726$ Clean) because low-frequency boxy contours survive quantization. As shown in Figure~\ref{fig:cm}, misclassified \emph{tench} and \emph{French horn} images shift primarily toward \emph{chain saw} and \emph{gas pump}.
+\end{itemize}
+
+\subsection{Ablation 1: JPEG Chroma Subsampling (4:4:4 vs.\ 4:2:0)}
+
+Standard JPEG applies 4:2:0 chroma subsampling. Comparing against full-chroma JPEG 4:4:4 (\texttt{results/chroma\_subsampling\_resnet18.csv}), keeping full chroma helps only at extreme bitrates ($q \le 10$):
+\begin{itemize}[leftmargin=1.5em]
+    \item At $q=5$ ($0.4363$ vs.\ $0.3405$\,bpp, $+28.1\%$ bits), ResNet-18 improves by $+3.47$\,pp under Clean ($0.6656 \rightarrow 0.7004$, CI $[+2.85, +4.08]$) and $+2.27$\,pp under CompAug ($0.8288 \rightarrow 0.8515$, CI $[+1.71, +2.82]$).
+    \item At $q=10$, gains narrow to $+1.26$\,pp (Clean) and $+0.54$\,pp (CompAug).
+    \item For $q \ge 30$, differences vanish below $0.2$\,pp (all $95\%$ CIs cross zero) while file sizes increase by $18\%$--$19\%$.
+\end{itemize}
+
+\subsection{Ablation 2: Architecture Family and Optimizer Choice (SGD vs.\ AdamW)}
+
+Evaluating MobileNetV2, ViT-B/16, and ResNet-18 with AdamW reveals strong structural effects:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Clean Controls Order as ResNet-18 $<$ MobileNetV2 $<$ ViT-B/16:} Under JPEG $q=5$, Clean ResNet-18 retains $66.56\%$, Clean MobileNetV2 retains $74.44\%$, and Clean ViT-B/16 retains $90.83\%$. Depthwise separable convolutions in MobileNetV2 and large $16\times 16$ patch tokens with global attention in ViT-B/16 reduce sensitivity to $8\times 8$ block edges.
+    \item \textbf{SGD vs.\ AdamW on ResNet-18 (\texttt{results\_adamw/}):} At $\eta=0.001$ (seed 0), Clean ResNet-18 with AdamW drops to $95.21\%$ on clean images and collapses to $57.27\%$ on JPEG $q=5$. CompAug recovers AdamW to $83.29\%$ ($+26.01$\,pp gain, $95\%$ CI $[+24.56, +27.52]$, Cohen's $d=0.5482$, McNemar $p=6.31\times 10^{-199}$), matching SGD CompAug ($82.88\%$).
+\end{itemize}
+
+\subsection{Ablation 3: Out-of-Distribution Blur/Noise and Visual Localization}
+
+Using \texttt{results\_degradations/}, we evaluate whether compression augmentation helps on non-compression corruptions (Figure~\ref{fig:gradcam} and Table~\ref{tab:ood}).
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Consistent Blur Transfer:} At heavy Gaussian blur ($q=5$, radius $6.33$\,px), CompAug improves all three architectures: ResNet-18 ($+2.07$\,pp, $p = 1.57\times 10^{-8}$), MobileNetV2 ($+7.04$\,pp, $p = 4.61\times 10^{-40}$), and ViT-B/16 ($+10.70$\,pp, $p = 5.06\times 10^{-56}$). Quantizing high-frequency DCT components acts similarly to spatial low-pass filtering, so learned low-frequency features transfer directly to blur.
+    \item \textbf{Mixed Noise Transfer:} At heavy Gaussian noise ($q=5$, $\sigma=47.5$), CompAug helps ResNet-18 ($+5.56$\,pp, $p=6.52\times 10^{-24}$), stays neutral on ViT-B/16 ($-0.03$\,pp, $p=1.00$), and hurts MobileNetV2 ($-9.20$\,pp, $p=1.87\times 10^{-59}$). Depthwise $3\times 3$ filters trained on smooth compressed patches react poorly to high-frequency pixel noise.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Out-of-distribution transfer to Gaussian blur and Gaussian noise at severity $q=5$ (\texttt{results\_degradations/}).}
+\label{tab:ood}
+\small
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Architecture} & \textbf{Corruption ($q=5$)} & \textbf{B (Clean)} & \textbf{Method (CompAug)} & \textbf{Diff (M$-$B)} & \textbf{95\% CI} & \textbf{McNemar $p$} \\
+\midrule
+ResNet-18 & Gaussian Blur & $0.3548$ & $0.3755$ & $+0.0207$ & $[+0.0161, +0.0253]$ & $1.57\times 10^{-8}$ \\
+MobileNetV2 & Gaussian Blur & $0.3886$ & $0.4590$ & $+0.0704$ & $[+0.0628, +0.0786]$ & $4.61\times 10^{-40}$ \\
+ViT-B/16 & Gaussian Blur & $0.4237$ & $0.5307$ & $+0.1070$ & $[+0.0938, +0.1195]$ & $5.06\times 10^{-56}$ \\
+\midrule
+ResNet-18 & Gaussian Noise & $0.5658$ & $0.6214$ & $+0.0556$ & $[+0.0505, +0.0607]$ & $6.52\times 10^{-24}$ \\
+MobileNetV2 & Gaussian Noise & $0.5541$ & $0.4622$ & $-0.0920$ & $[-0.0989, -0.0854]$ & $1.87\times 10^{-59}$ \\
+ViT-B/16 & Gaussian Noise & $0.9508$ & $0.9506$ & $-0.0003$ & $[-0.0064, +0.0064]$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:examples} shows visual artifacts at low bitrates: JPEG $q=5$ produces severe $8\times 8$ blocking while AVIF $q=5$ smooths edges at half the bitrate. Figure~\ref{fig:gradcam} uses Grad-CAM \cite{selvaraju2017} on a \emph{French horn} validation sample: on clean input, both Clean and CompAug models localize on the valve tubing; under JPEG $q=5$, the Clean model loses strong activation over the lower horn bell whereas the CompAug model keeps strong activation across the bell and body.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{compression_examples.png}
+\caption{Visual distortion comparison on a $224\times 224$ \emph{French horn} validation image across JPEG, WebP, and AVIF.}
+\label{fig:examples}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{gradcam_comparison.png}
+\caption{Grad-CAM heatmaps on Clean input (top) and JPEG $q=5$ input (bottom). Under JPEG $q=5$, CompAug retains broad object-level attention across the horn bell.}
+\label{fig:gradcam}
+\end{figure}
+
+\subsection{Relation to Prior Work (CS 5715 Literature Engagement)}
+
+Our experiments connect directly to Janeiro et al.\ \cite{janeiro2023}, Hendrycks and Dietterich \cite{hendrycks2019}, and three core papers from the graduate reading list:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Compression Robustness (Janeiro et al., 2023 \cite{janeiro2023}; Hendrycks \& Dietterich, 2019 \cite{hendrycks2019}):} Janeiro et al.\ test Swin-T, ResNet-50, and UPerNet across WebP, BPG, and neural hyperprior codecs (0.1--2.0\,bpp) and fine-tune \emph{separate} ImageNet models per bitrate for 30 epochs (Figure~3a in \cite{janeiro2023}). Our study tests whether \emph{one single model} trained with stochastic multi-codec augmentation over 5 epochs achieves similar recovery against an equal-budget clean control. We also evaluate AVIF and JPEG chroma subsampling (4:4:4 vs.\ 4:2:0) and extend the common-corruption perspective of ImageNet-C \cite{hendrycks2019} by testing OOD transfer from compression to blur and noise.
+    \item \textbf{Residual CNNs vs.\ Global Self-Attention (He et al., 2016 \cite{he2016}; Vaswani et al., 2017 \cite{vaswani2017}; Dosovitskiy et al., 2021 \cite{dosovitskiy2021}):} He et al.\ \cite{he2016} introduce residual shortcutting so $3\times 3$ convolutional layers learn stable residual features. However, local $3\times 3$ kernels align closely with $8\times 8$ JPEG block boundaries, explaining why Clean ResNet-18 collapses by $31.80$\,pp at JPEG $q=5$. Vaswani et al.\ \cite{vaswani2017} replace local recurrence/convolution with global multi-head self-attention, which Dosovitskiy et al.\ \cite{dosovitskiy2021} apply to $16\times 16$ image patches in ViT-B/16. Our ViT-B/16 experiment confirms that global patch aggregation confers high baseline compression resilience ($90.83\%$ Clean at JPEG $q=5$), narrowing the CompAug gain to $+2.19$\,pp.
+    \item \textbf{Adaptive vs.\ Momentum Optimization (Kingma \& Ba, 2015 \cite{kingma2015}; Loshchilov \& Hutter, 2019 \cite{loshchilov2019}):} Kingma and Ba \cite{kingma2015} propose Adam for fast adaptive optimization, later refined with decoupled weight decay (AdamW) by Loshchilov and Hutter \cite{loshchilov2019}. Matching our course reading finding that Adam does not always beat SGD on vision generalization, ResNet-18 SGD outperforms ResNet-18 AdamW on clean and compressed controls ($98.37\%$ vs.\ $95.21\%$ clean; $66.56\%$ vs.\ $57.27\%$ JPEG $q=5$). Yet compression augmentation lifts AdamW back to $83.29\%$, showing that data diversity overcomes optimizer-induced fragility.
+\end{itemize}
+
+\section{Limitations}
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Pretraining Overlap:} Imagenette re-split ImageNet-1k in 2019, so pretrained weights (\texttt{IMAGENET1K\_V1}) may have seen validation images during pretraining. This explains high zeroshot accuracy ($99.03\%$--$99.92\%$). Relative drops and paired differences between Setup B and CompAug remain valid under equal fine-tuning.
+    \item \textbf{Pre-Compressed Source Data:} Imagenette images are stored on disk as JPEGs, so our ``clean'' baseline already reflects one initial JPEG encoding pass.
+    \item \textbf{Transform Ordering and Single-Seed Extensions:} Compression runs in memory after resizing to $256$\,px and cropping to $224$\,px so bitrates match what the classifier sees. Core ResNet-18 and MobileNetV2 SGD runs use $3$ seeds, whereas optional ViT-B/16 and ResNet-18 AdamW ablations use $1$ seed (\texttt{seed=0}).
+    \item \textbf{Non-Commercial Image License:} Because Imagenette derives from ImageNet, deployed checkpoints remain restricted to non-commercial research and education.
+\end{enumerate}
+
+\section{Model Card}
+
+Following Mitchell et al.\ \cite{mitchell2019} and the course template, Table~\ref{tab:modelcard} documents the compression-augmented ResNet-18 model.
+
+\begin{table}[H]
+\centering
+\caption{Model card for \texttt{resnet18\_comp\_aug\_lr0.003} following the course capstone template \cite{mitchell2019}.}
+\label{tab:modelcard}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+\toprule
+Field & Content \\
+\midrule
+Model summary & ResNet-18 (\texttt{torchvision} PyTorch 2.7.1), $11.18$\,M parameters ($44.8$\,MB checkpoint), 10-class linear head initialized from ImageNet-1k and fine-tuned for 5 epochs with SGD ($\eta=0.003$, momentum $0.9$, cosine decay). \\
+Intended use & Educational and research evaluation of image classification robustness under lossy JPEG, WebP, and AVIF compression (0.15--4.14\,bpp). \textbf{Not intended} for medical, safety-critical, surveillance, or commercial production deployment. \\
+Training data & Imagenette 320\,px ($8,522$ training-fit images after $10\%$ holdout; 10 classes), augmented with \texttt{RandomResizedCrop(224)}, \texttt{RandomHorizontalFlip}, and $p=0.5$ random compression across JPEG/WebP/AVIF ($q \in [10, 95]$). Known skew: small 10-class subset pre-encoded as JPEGs. \\
+Evaluation & Evaluated on $3,925$ Imagenette validation images across 29 compression conditions and 14 blur/noise conditions using Top-1 accuracy, $95\%$ paired bootstrap intervals ($N=2000$), 3-seed spread, Cohen's $d$, and McNemar's test. Clean: $98.43\%$ ($[98.05\%, 98.77\%]$); JPEG $q=5$: $82.88\%$ ($+16.31$\,pp over clean fine-tuned control). \\
+Known limitations & Accuracy on fine-grained classes (\emph{tench}) still drops to $54.52\%$ at JPEG $q=5$. Evaluation accuracy on clean images reflects ImageNet pretraining overlap. Transfer to additive Gaussian noise degrades on MobileNetV2 ($-9.20$\,pp). \\
+Ethical considerations & Inherits dataset biases and label taxonomy from ImageNet-1k. Licensed strictly for non-commercial research and educational use under ImageNet access terms. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{AI Usage Disclosure}
+
+Per the course Tier~2 AI policy, this work used two AI assistants under human supervision:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Claude:} Used by the author to draft the initial Python repository structure (\texttt{src/}, \texttt{scripts/}, \texttt{tests/}, and initial \texttt{README.md}, as disclosed in \texttt{README.md}).
+    \item \textbf{Antigravity / Gemini:} Used to audit the codebase against the proposal, fix Python/Docker environment issues, implement multi-architecture evaluation (\texttt{mobilenet\_v2}, \texttt{vit\_b\_16}), AdamW, blur/noise baselines, PSNR/SSIM, McNemar/Cohen's $d$, and hook-based Grad-CAM, expand unit tests, and draft the LaTeX report in ASD-STE100 style.
+    \item \textbf{Concrete AI Errors Caught and Fixed:}
+    \begin{enumerate}[leftmargin=1.5em]
+        \item \emph{Package incompatibility:} \texttt{requirements.txt} pinned \texttt{numpy==2.5.3}, which failed inside the Python 3.11 Docker container; replaced with \texttt{numpy==2.4.6}.
+        \item \emph{Multi-architecture seed overwrite bug:} \texttt{src/analyze.py} initially pooled \texttt{resnet18} and \texttt{mobilenet\_v2} in \texttt{summary.csv} and keyed seeds by integer \texttt{\{0,1,2\}}, silently overwriting MobileNetV2 rows in \texttt{paired\_method\_vs\_B.csv}. Refactored \texttt{src/analyze.py} to isolate every architecture cleanly.
+        \item \emph{Score archive mismatch:} Running \texttt{src.score} for blur/noise later overwrote \texttt{clean\_0.npz} and \texttt{models.json} with $43$ models while compression \texttt{.npz} files contained $38$ models, breaking \texttt{src.analyze}. Separated \texttt{results\_degradations/} cleanly and restored \texttt{results/} alignment.
+        \item \emph{Plot readability errors:} Log-axis minor tick labels overlapped major ticks, and bar plots lacked grayscale hatching. Fixed both in \texttt{src/analyze.py} and regenerated figures.
+    \end{enumerate}
+    \item \textbf{Work Entirely My Own:} Formulating the research question and proposal controls, selecting Imagenette and the equal-budget holdout rule, executing and monitoring every GPU training/scoring run on local hardware, verifying all numeric tables against raw CSVs, and taking full ownership of the code and defense.
+\end{itemize}
+
+\section{Contributions}
+
+This is a \textbf{solo individual project} by \textbf{Md Mahib Hosen Ornob} (Vandal ID: V00973564). The author owns $100\%$ of all repository code (\texttt{src/}, \texttt{scripts/}, \texttt{tests/}), all GPU experiments across $40$ checkpoints ($2.15$ training GPU-hours), all statistical tables and figures, and this final report.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+% =============================================================================
+% PART 2: INDIVIDUAL PART (1-2 PAGES)
+% =============================================================================
+\clearpage
+\appendix
+\section*{Individual Part: Md Mahib Hosen Ornob (V00973564)}
+\addcontentsline{toc}{section}{Individual Part: Md Mahib Hosen Ornob}
+
+\subsection*{1. Code Owned and Implemented}
+Because this is a solo project, I own every module in the repository:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Codec and Degradation Engine (\texttt{src/codec\_utils.py}):} Implemented \texttt{compress}, \texttt{RandomCompress}, \texttt{available\_codecs}, \texttt{compute\_psnr}, and \texttt{compute\_ssim}, plus out-of-distribution \texttt{blur} and \texttt{noise} degradations via in-memory \texttt{BytesIO} buffers.
+    \item \textbf{Dataset and Splits (\texttt{src/data.py}, \texttt{src/splits.py}):} Implemented \texttt{holdout\_split} (deterministic 10\% split with \texttt{seed=0}), \texttt{check\_classes}, \texttt{train\_transform}, and \texttt{CompressedSet} so every test image compresses identically once per condition and optionally emits \texttt{bpp}, \texttt{psnr}, and \texttt{ssim}.
+    \item \textbf{Architectures and Attribution (\texttt{src/models.py}):} Implemented the \texttt{Restrict} wrapper for Baseline A and \texttt{build} for \texttt{resnet18}, \texttt{mobilenet\_v2}, and \texttt{vit\_b\_16}, plus a pure-PyTorch forward/backward hook \texttt{GradCAM} class supporting CNN feature maps and ViT patch tokens.
+    \item \textbf{Training, Scoring, and Analysis (\texttt{src/train.py}, \texttt{src/score.py}, \texttt{src/analyze.py}):} Built the 5-epoch training loop (\texttt{SGD}/\texttt{AdamW}, warmup + cosine schedule, JSON curve logging), batch scoring across models into compressed \texttt{.npz} archives (saving \texttt{preds}, \texttt{probs}, \texttt{bpp}, \texttt{psnr}, \texttt{ssim}) with \texttt{--arch} and \texttt{--optimizer} filters, and statistical analysis (\texttt{src/stats.py}: \texttt{boot\_indices}, \texttt{accuracy\_ci}, \texttt{paired\_diff\_ci}, \texttt{cohens\_d}, \texttt{mcnemar\_test}) plus grayscale-safe figures.
+    \item \textbf{Automation and Tests (\texttt{scripts/run\_all.sh}, \texttt{scripts/download\_data.sh}, \texttt{tests/}):} Built multi-architecture bash orchestration with \texttt{--force} propagation and a 26-test \texttt{unittest} suite spanning codecs, transforms, splits, statistics, end-to-end pipeline smoke tests, and all 40 saved checkpoints (\texttt{test\_checkpoints.py}).
+\end{itemize}
+
+\subsection*{2. Engineering Decisions and Rationale}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{In-Memory Compression Once Per Condition:} Encoding test images with AVIF takes ~10x longer than model inference. By compressing each test image once inside \texttt{src/score.py} and looping over all models on GPU, we cut evaluation cost drastically and guarantee that every compared model sees bit-identical pixels.
+    \item \textbf{Holdout Rule Locked Across Setups:} Choosing learning rates using test accuracy leaks the benchmark. Locking $\text{hold\_score} = 0.5\cdot(\text{Acc}_{\text{clean}} + \text{Acc}_{\text{JPEG } q=20})$ on the 947-image training holdout kept the selection rule fair for Clean and CompAug alike ($\eta=0.003$ won all 4 SGD sweeps).
+    \item \textbf{CompAug Distribution ($p=0.5$, $q \in [10, 95]$):} Compressing half the batches keeps clean features intact while training weights across JPEG, WebP, and AVIF. Stopping training quality at $q=10$ allowed us to test out-of-range generalization at $q=5$ during evaluation.
+    \item \textbf{Separate Result Archives by Experiment Scope:} Separating \texttt{results/} (38 SGD CNN models), \texttt{results\_vit/} (ViT-B/16), \texttt{results\_adamw/} (ResNet-18 AdamW), and \texttt{results\_degradations/} (blur/noise) keeps every \texttt{.npz} archive model-aligned without contaminating the core equal-budget SGD table.
+\end{enumerate}
+
+\subsection*{3. Experimental Results Obtained}
+Across $40$ trained checkpoints ($2.15$\,GPU-hours total) and $4$ evaluation archives, my experiments established:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Primary Claim Confirmed:} On ResNet-18, CompAug improves JPEG $q=5$ accuracy from $66.56\%$ to $82.88\%$ ($+16.31$\,pp, $95\%$ CI $[+15.29, +17.36]$, McNemar $p=2.99\times 10^{-132}$) with $+0.06$\,pp clean change ($98.43\%$ vs.\ $98.37\%$).
+    \item \textbf{Cross-Architecture Robustness:} On MobileNetV2, CompAug raises JPEG $q=5$ from $74.44\%$ to $82.25\%$ ($+7.81$\,pp, $p=1.30\times 10^{-48}$). On ViT-B/16, global self-attention yields $90.83\%$ clean baseline at $q=5$, and CompAug still adds $+2.19$\,pp to reach $93.02\%$ ($p=3.11\times 10^{-7}$).
+    \item \textbf{Optimizer Ablation:} ResNet-18 AdamW drops to $57.27\%$ at JPEG $q=5$ on Clean fine-tuning, and CompAug restores it to $83.29\%$ ($+26.01$\,pp, $p=6.31\times 10^{-199}$).
+    \item \textbf{OOD Blur vs.\ Noise:} CompAug transfers positively to Gaussian blur across all three architectures ($+2.07$\,pp ResNet-18, $+7.04$\,pp MobileNetV2, $+10.70$\,pp ViT-B/16 at $q=5$), while MobileNetV2 drops $-9.20$\,pp under severe pixel noise.
+\end{itemize}
+
+\subsection*{4. Problems Encountered and How I Handled Them}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Docker / Windows Environment Failures:} The Windows host Python lacked CUDA libraries and PowerShell rejected \texttt{\%CD\%} Docker volume syntax. I pinned \texttt{numpy==2.4.6} in \texttt{requirements.txt} for Python 3.11 compatibility and standardized Docker execution with \texttt{\$\{PWD\}} and \texttt{--shm-size=2g}.
+    \item \textbf{CLI Propagation Bugs:} Early runs of \texttt{scripts/run\_all.sh} ignored \texttt{--force}, and \texttt{src/score.py} aborted when \texttt{--data} was omitted on optional runs. I patched \texttt{run\_all.sh} to forward \texttt{--force} explicitly and added a safe default (\texttt{data/imagenette2-320}) plus \texttt{--arch} and \texttt{--optimizer} filters in \texttt{src/score.py}.
+    \item \textbf{Multi-Architecture Seed Collision in \texttt{src/analyze.py}:} When both ResNet-18 and MobileNetV2 checkpoints lived in \texttt{ckpt/}, \texttt{analyze.py} initially pooled their summaries and overwrote MobileNetV2 seeds in \texttt{paired\_method\_vs\_B.csv}. I refactored \texttt{choose\_lrs}, \texttt{make\_groups}, and the export loop to partition outputs by architecture (\texttt{*\_resnet18.csv}, \texttt{*\_mobilenet\_v2.csv}).
+    \item \textbf{Score Archive Desynchronization:} Scoring blur and noise after training ViT-B/16 and AdamW overwrote \texttt{results/scores/clean\_0.npz} with $43$ models while existing compression files held $38$ models. I wrote a Python migration to move blur/noise files into \texttt{results\_degradations/} and slice \texttt{clean\_0.npz} back to the exact $38$-model index alignment, restoring exit-0 verification across all $4$ result directories and all $26$ unit tests.
+\end{enumerate}
+
+\end{document}

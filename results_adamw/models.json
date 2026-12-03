@@ -1,0 +1,74 @@
+[
+  {
+    "name": "zeroshot",
+    "arch": "resnet18",
+    "setup": "zeroshot",
+    "lr": null,
+    "seed": null,
+    "hold_score": null
+  },
+  {
+    "name": "resnet18_clean_adamw_lr0.001_s0",
+    "arch": "resnet18",
+    "setup": "clean",
+    "lr": 0.001,
+    "seed": 0,
+    "epochs": 5,
+    "batch_size": 64,
+    "optimizer": "adamw",
+    "weight_decay": 0.01,
+    "warmup_epochs": 0,
+    "deterministic": false,
+    "color_jitter": false,
+    "epoch_losses": [
+      0.7807,
+      0.5349,
+      0.4058,
+      0.2814,
+      0.228
+    ],
+    "n_fit": 8522,
+    "n_hold": 947,
+    "hold_clean": 0.9493136219640972,
+    "hold_jpeg20": 0.9303062302006336,
+    "hold_score": 0.9398099260823654,
+    "train_seconds": 306.4,
+    "train_formats": [],
+    "torch": "2.7.1+cu128",
+    "pillow": "12.3.0"
+  },
+  {
+    "name": "resnet18_comp_aug_adamw_lr0.001_s0",
+    "arch": "resnet18",
+    "setup": "comp_aug",
+    "lr": 0.001,
+    "seed": 0,
+    "epochs": 5,
+    "batch_size": 64,
+    "optimizer": "adamw",
+    "weight_decay": 0.01,
+    "warmup_epochs": 0,
+    "deterministic": false,
+    "color_jitter": false,
+    "epoch_losses": [
+      0.7823,
+      0.558,
+      0.4124,
+      0.2984,
+      0.2378
+    ],
+    "n_fit": 8522,
+    "n_hold": 947,
+    "hold_clean": 0.955649419218585,
+    "hold_jpeg20": 0.9461457233368532,
+    "hold_score": 0.9508975712777191,
+    "train_seconds": 318.4,
+    "train_formats": [
+      "jpeg",
+      "webp",
+      "avif"
+    ],
+    "torch": "2.7.1+cu128",
+    "pillow": "12.3.0"
+  }
+]

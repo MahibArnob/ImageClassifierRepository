@@ -1,0 +1,10 @@
+arch,setup,tier,qualities,mean_acc,min_acc,max_acc
+resnet18,zeroshot,heavy,5+10,0.9019,0.7595,0.9569
+resnet18,zeroshot,moderate,20+30,0.9716,0.9541,0.9806
+resnet18,zeroshot,light,50+75+95,0.9884,0.985,0.9906
+resnet18,clean,heavy,5+10,0.8763,0.6656,0.9501
+resnet18,clean,moderate,20+30,0.9637,0.9496,0.9713
+resnet18,clean,light,50+75+95,0.9812,0.9769,0.9835
+resnet18,comp_aug,heavy,5+10,0.926,0.8288,0.9648
+resnet18,comp_aug,moderate,20+30,0.9704,0.96,0.9753
+resnet18,comp_aug,light,50+75+95,0.9824,0.9794,0.9842
