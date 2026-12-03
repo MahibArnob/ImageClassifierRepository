@@ -128,18 +128,6 @@ python -m src.analyze --results results_degradations --data data/imagenette2-320
 | `figures/accuracy_vs_bpp.png` | Accuracy against bits per pixel, one panel per format, with individual seed dots and mean curves |
 | `figures/method_minus_B_vs_bpp.png` | The difference between method and B, with single seeds |
 
-## Known limits (write these in the report)
-
-* Imagenette comes from ImageNet, and its split was redone in 2019. Some test images may have been seen by the
-  pretrained weights, so clean accuracy is not a clean held-out number. The drops and the comparison between
-  method and B should be much less affected.
-* The test images are already JPEGs, so every "clean" image has been compressed once before.
-* Compression is applied after resizing and cropping to 224 px, on exactly what the network sees.
-* Results are reproducible up to GPU non-determinism: seeds are fixed for Python, NumPy, PyTorch and the data
-  loader, but cuDNN is not forced to be deterministic.
-* Imagenette's images are only licensed for non-commercial research and education (they come from ImageNet).
-  This repository contains a download script, not the images.
-
 ## Reproducibility notes
 
 Seeds 0, 1, 2 for training. The train / holdout split uses seed 0 and never changes. The bootstrap uses
